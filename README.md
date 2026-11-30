@@ -309,7 +309,7 @@ assets/      从 Figma 导出的素材
 
 ### 7. 打车费用账单（Figma `765:7097`，实例 `765:7098`）
 
-宽随容器撑满（场景页 370）、高 127 的卡片：上半区为起终点（绿 / 红圆点）与「共计 18.28 元」「费用说明 >」，下半区为「⋮ / 物品遗失 / 联系司机」与胶囊形「立即支付」。
+宽随容器撑满（场景页 370）、高 127 的卡片：上半区为起终点（绿 / 红圆点）与「共计18.28元 >」（金额整数位 24、小数位 16，DIN Alternate；Figma 765:7097 已去掉「费用说明」文字，只留箭头，整块可点），下半区为「⋮ / 物品遗失 / 联系司机」与胶囊形「立即支付」。
 
 ```html
 <link rel="stylesheet" href="components/taxi-bill/taxi-bill.css">
@@ -323,14 +323,14 @@ assets/      从 Figma 导出的素材
 | `from` / `to` | 起点 / 终点，超长省略 |
 | `amount` | 金额数字（Helvetica Bold 24） |
 | `amount-prefix` / `amount-unit` | 默认「共计」/「元」 |
-| `fee-label` / `pay-label` | 默认「费用说明」/「立即支付」 |
+| `fee-label` / `pay-label` | 价格旁箭头的无障碍名称，默认「费用说明」（不显示）/「立即支付」 |
 | `actions` | JSON，默认 `[{"key":"lost","label":"物品遗失"},{"key":"contact","label":"联系司机"}]`；`key` 决定图标 |
 
 事件：`bill-pay`、`bill-fee`、`bill-more`、`bill-action`（`{ key, label }`）。
 
-复用：`amap-link`（费用说明）、`amap-button`（新增 `shape="pill"`）。图标从 Figma 导出后内联，颜色走 token。新增 token：`--ds-color-route-start` / `-end`、`--ds-radius-pill`、`--ds-space-16`。
+复用：全局箭头 `icon-chevron-right.svg`（右缘与「立即支付」对齐）、`amap-button`（新增 `shape="pill"`）。图标从 Figma 导出后内联，颜色走 token。新增 token：`--ds-color-route-start` / `-end`、`--ds-radius-pill`、`--ds-space-16`。
 
-与 Figma 的统一：地址文字 `#1A1A1A`、费用说明与更多图标 `#5A5A5A`、分隔线 `#F1EEEE`、按钮渐变 `#1A68FE→#1989FE`，分别并入正文色、正文灰、`--ds-color-divider` 与主按钮渐变 token。
+与 Figma 的统一：地址文字 `#1A1A1A`、更多图标 `#5A5A5A`、分隔线 `#F1EEEE`、按钮渐变 `#1A68FE→#1989FE`，分别并入正文色、正文灰、`--ds-color-divider` 与主按钮渐变 token。
 
 ### 8. 模块容器 + 服务卡（Figma `765:5300` 停车场 / `765:5299` 加油站提示，实例 `765:5305` / `765:5306`）
 

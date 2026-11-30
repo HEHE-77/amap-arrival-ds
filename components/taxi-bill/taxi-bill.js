@@ -1,13 +1,13 @@
 /**
  * <amap-taxi-bill> · 打车费用账单（Figma 765:7097，实例 765:7098）
- * 依赖 components/primitives/primitives.js（amap-link「费用说明」、amap-button 胶囊主按钮）
+ * 依赖 components/primitives/primitives.js（amap-button 胶囊主按钮；价格旁箭头用全局箭头素材）
  *
  * 属性
  *   from / to       起点 / 终点（超长省略），圆点绿 / 红
  *   amount          金额数字，如「18.28」
  *   amount-prefix   默认「共计」
  *   amount-unit     默认「元」
- *   fee-label       默认「费用说明」
+ *   fee-label       价格右侧箭头的无障碍名称，默认「费用说明」（Figma 765:7097 起不再显示文字，只留箭头）
  *   pay-label       默认「立即支付」
  *   actions         JSON 数组，默认 [{"key":"lost","label":"物品遗失"},{"key":"contact","label":"联系司机"}]
  *                   key 决定图标：lost 物品遗失 / contact 联系司机；其他 key 不显示图标
@@ -15,7 +15,7 @@
  *
  * 事件（bubbles + composed）
  *   bill-pay                      立即支付
- *   bill-fee                      费用说明
+ *   bill-fee                      点击价格 + 箭头（查看费用说明）
  *   bill-action → { key, label }  快捷操作
  *   bill-more                     更多（竖排三点）
  */
@@ -41,6 +41,13 @@
 
     render() {
       const a = (n, d) => this.attr(n, d);
+      const base = this.closest('[asset-base]')?.getAttribute('asset-base') ?? '../../assets/';   // 与 primitives 的全局箭头同一素材目录
+      // 金额：整数部分连同小数点用大号，小数部分用小号（Figma 765:7097：「18.」24 /「28」16）
+      const amountHTML = (v) => {
+        const m = String(v).match(/^(\d+\.?)(\d*)$/);
+        if (!m) return `<span class="amap-bill__amount">${esc(v)}</span>`;
+        return `<span class="amap-bill__amount">${esc(m[1])}</span>${m[2] ? `<span class="amap-bill__amount amap-bill__amount--minor">${esc(m[2])}</span>` : ''}`;
+      };
       let actions = DEFAULT_ACTIONS;
       try { if (this.hasAttribute('actions')) actions = JSON.parse(a('actions')); } catch { /* 保持默认 */ }
 
@@ -51,12 +58,12 @@
               <li class="amap-bill__stop amap-bill__stop--start"><span class="amap-bill__place">${esc(a('from'))}</span></li>
               <li class="amap-bill__stop amap-bill__stop--end"><span class="amap-bill__place">${esc(a('to'))}</span></li>
             </ol>
-            <div class="amap-bill__fare">
-              <p class="amap-bill__price">
-                <span>${esc(a('amount-prefix', '共计'))}</span><span class="amap-bill__amount">${esc(a('amount'))}</span><span>${esc(a('amount-unit', '元'))}</span>
-              </p>
-              <amap-link class="amap-bill__fee" label="${esc(a('fee-label', '费用说明'))}"></amap-link>
-            </div>
+            <button type="button" class="amap-bill__fare amap-bill__fee" aria-label="${esc(a('amount-prefix', '共计') + a('amount') + a('amount-unit', '元'))}，${esc(a('fee-label', '费用说明'))}">
+              <span class="amap-bill__price">
+                <span>${esc(a('amount-prefix', '共计'))}</span>${amountHTML(a('amount'))}<span>${esc(a('amount-unit', '元'))}</span>
+              </span>
+              <img class="amap-bill__chevron" src="${base}icon-chevron-right.svg" alt="" width="16" height="18">
+            </button>
           </div>
           <hr class="amap-bill__divider">
           <div class="amap-bill__bottom">

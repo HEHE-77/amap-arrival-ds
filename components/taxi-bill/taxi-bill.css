@@ -61,14 +61,20 @@ amap-taxi-bill {
 .amap-bill__stop--end::before { background: var(--color-icon-danger); }
 .amap-bill__place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.amap-bill__fare {   /* 右对齐，上下撑满 46 */
+.amap-bill__fare {   /* 价格 + 箭头一行，右对齐、垂直居中；整块可点（原「费用说明」入口，Figma 765:7097 去掉文字只留箭头） */
   flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  height: 100%;
+  align-items: center;
+  gap: var(--space-2xs);
+  align-self: center;
+  margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+.amap-bill__fare:active { opacity: 0.6; }
+.amap-bill__fare:focus-visible { outline: 2px solid var(--color-focus-ring-strong); outline-offset: 2px; border-radius: 4px; }
+/* 全局箭头图形在 16 宽的框里左右各有留白，右移贴边，与「立即支付」右缘对齐 */
+.amap-bill__chevron { display: block; flex: none; width: 16px; height: 18px; margin-left: 2px; margin-right: -5px; }   /* 价格与箭头图形间距 = gap 2 + 2 + 图形左留白 5 = 9（同 Figma） */
 .amap-bill__price {  /* 共计 / 元：中文/Subheading；金额：数字/Large */
   display: flex;
   align-items: baseline;
@@ -78,12 +84,13 @@ amap-taxi-bill {
   line-height: var(--line-height-subheading);
   white-space: nowrap;
 }
-.amap-bill__amount {
-  font-family: var(--font-family-numeric);
+.amap-bill__amount {   /* Figma 765:7097：DIN Alternate Bold，整数 + 小数点 24，小数 16 */
+  font-family: 'DIN Alternate', var(--font-family-numeric);
   font-size: var(--font-size-numeric-lg);
   font-weight: var(--font-weight-numeric-lg);
   line-height: var(--line-height-numeric-lg);
 }
+.amap-bill__amount--minor { font-size: 16px; }
 
 /* ── 分隔线：border/subtle 0.6，与内容左右对齐 ── */
 .amap-bill__divider { height: 0; margin: 0 0 calc(var(--stroke-card) * -1); border: 0; border-top: var(--stroke-card) solid var(--color-border-subtle); }  /* 不占高度 */
