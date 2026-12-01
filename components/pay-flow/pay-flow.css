@@ -1,0 +1,200 @@
+/* 付款流程 · Figma「下单链路 · 支付状态（胡大饭馆）」5a–5d，作品集 P16b
+ * <amap-pay-loading> 创建订单 / 支付中 Toast · <amap-pay-success> 购买成功浮层 · <amap-order-bubble> 订单悬浮入口
+ * 只引用新版 token（tokens/ds-tokens.css）
+ */
+amap-pay-loading, amap-pay-success, amap-order-bubble {
+  font-family: var(--font-family-zh);
+  color: var(--color-text-primary);
+  -webkit-tap-highlight-color: transparent;
+}
+amap-pay-success h2, amap-pay-success h3, amap-pay-success p,
+amap-order-bubble h3, amap-order-bubble p { margin: 0; }
+.pf-btn, .pf-close, .pf-copy, .pf-orb, .pf-pop__btn {
+  margin: 0; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+}
+:where(.pf-btn, .pf-close, .pf-copy, .pf-orb, .pf-pop__btn):focus-visible {
+  outline: 2px solid var(--color-focus-ring-strong); outline-offset: 2px;
+}
+.pf-btn, .pf-copy, .pf-pop__btn { transition: transform 120ms ease, opacity 120ms ease; }
+.pf-btn:active, .pf-copy:active, .pf-pop__btn:active { transform: scale(0.97); }
+
+/* ───────── 加载：遮罩 + 白色 Toast（加载圈 1s 一圈） ───────── */
+amap-pay-loading { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; }
+.pf-dim {
+  position: absolute; inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0; transition: opacity 200ms ease;
+}
+.pf-toast {
+  position: relative;
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 26px 16px 24px;
+  border-radius: 18px;
+  background: var(--color-surface-elevated);
+  box-shadow: 0 8px 30px var(--color-shadow-color-strong);
+  opacity: 0; transform: scale(0.92);
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+amap-pay-loading[data-state="in"] .pf-dim { opacity: 1; }
+amap-pay-loading[data-state="in"] .pf-toast { opacity: 1; transform: none; }
+amap-pay-loading[data-state="out"] .pf-toast { opacity: 0; transform: scale(0.96); transition-duration: 160ms; }
+.pf-spin {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  border: 3px solid var(--color-surface-sunken);
+  border-top-color: var(--color-icon-secondary);
+  border-right-color: var(--color-icon-secondary);
+  animation: pf-spin 1s linear infinite;
+}
+.pf-toast__text {
+  font-size: 16px; font-weight: var(--font-weight-medium); line-height: 22px; white-space: nowrap;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.pf-toast__text.is-swap { opacity: 0; transform: translateY(4px); }
+@keyframes pf-spin { to { transform: rotate(360deg); } }
+
+/* ───────── 购买成功浮层 ───────── */
+amap-pay-success { position: absolute; inset: 0; z-index: 7; }
+.pf-scrim {
+  position: absolute; inset: 0;
+  background: var(--color-overlay-scrim);
+  transition: opacity 300ms ease;
+}
+.pf-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  padding: var(--space-xl) var(--space-lg) 0;
+  border-radius: var(--shape-sheet-top);
+  background: var(--color-bg-page-subtle);
+  transform: translateY(100%);
+  transition: transform 400ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+amap-pay-success[data-state="open"] .pf-sheet { transform: none; }
+amap-pay-success[data-state="collapsing"] .pf-sheet > * { opacity: 0; transition: opacity 140ms ease; }
+.pf-close {
+  position: absolute; top: 18px; right: 18px;
+  display: grid; place-items: center; width: 28px; height: 28px;
+  color: var(--color-icon-secondary);
+}
+.pf-close svg { width: 14px; height: 14px; }
+
+.pf-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: var(--space-md); }
+.pf-head h2 {
+  display: flex; align-items: center; gap: var(--space-md);
+  font-size: 22px; font-weight: var(--font-weight-semibold); line-height: 30px;
+}
+.pf-check { width: 24px; height: 24px; color: var(--color-icon-success); transform: scale(0.4); opacity: 0; }
+.pf-check svg { display: block; width: 100%; height: 100%; }
+.pf-check__mark { stroke-dasharray: 20; stroke-dashoffset: 20; }
+amap-pay-success[data-state="open"] .pf-check { animation: pf-pop 360ms 260ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+amap-pay-success[data-state="open"] .pf-check__mark { transition: stroke-dashoffset 320ms 480ms ease-out; stroke-dashoffset: 0; }
+@keyframes pf-pop { to { transform: none; opacity: 1; } }
+.pf-head p { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.pf-head b { font-weight: var(--font-weight-regular); color: var(--color-text-price); font-variant-numeric: tabular-nums; }
+
+.pf-card { background: var(--color-surface-default); border-radius: var(--radius-component); }
+.pf-seat { display: flex; align-items: center; gap: var(--space-lg); padding: var(--space-xl); }
+.pf-seat__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pf-seat h3 { font-size: 18px; font-weight: var(--font-weight-semibold); line-height: 26px; }
+.pf-seat p { font-size: 13px; line-height: 18px; color: var(--color-text-tertiary); }
+.pf-seat .pf-btn {
+  flex: none; height: 36px; padding: 0 14px; border-radius: var(--radius-control);
+  background: var(--gradient-commerce); color: var(--color-text-inverse);
+  font-size: 15px; font-weight: var(--font-weight-medium);
+}
+
+.pf-voucher { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: var(--space-xl); text-align: center; }
+.pf-voucher h3 { font-size: 15px; font-weight: var(--font-weight-semibold); line-height: 22px; }
+.pf-voucher__use { display: flex; align-items: center; gap: var(--space-md); font-size: 12px; line-height: 17px; color: var(--color-text-secondary); }
+.pf-voucher__use b { font-weight: var(--font-weight-medium); color: var(--color-text-primary); }
+.pf-voucher__use i { width: 1px; height: 10px; background: var(--color-border-default); }
+.pf-qr { width: 126px; height: 126px; animation: pf-fade 300ms 420ms both; }
+.pf-qr svg { display: block; width: 100%; height: 100%; }
+.pf-pickup {
+  font-family: var(--font-family-numeric); font-size: 40px; font-weight: 700; line-height: 48px;
+  letter-spacing: 4px; color: var(--color-text-primary); animation: pf-fade 300ms 420ms both;
+}
+@keyframes pf-fade { from { opacity: 0; transform: translateY(4px); } }
+.pf-code { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.pf-copy { font-weight: var(--font-weight-medium); color: var(--color-text-link); }
+
+.pf-bar { display: flex; gap: var(--space-lg); padding: var(--space-lg) 4px 30px; }
+.pf-bar .pf-btn {
+  flex: 1 1 0; height: 46px; border-radius: var(--radius-media);
+  font-size: var(--font-size-heading); font-weight: var(--font-weight-medium);
+}
+.pf-btn--ghost { background: var(--color-surface-default); box-shadow: inset 0 0 0 1px var(--color-border-default); }
+.pf-btn--primary { background: var(--gradient-commerce); color: var(--color-text-inverse); }
+
+.pf-mini-toast {
+  position: absolute; left: 50%; bottom: 120px;
+  padding: 8px 14px; border-radius: var(--radius-media);
+  background: rgba(19, 19, 19, 0.8); color: var(--color-text-inverse);
+  font-size: 13px; line-height: 18px; white-space: nowrap;
+  opacity: 0; transform: translate(-50%, 6px); pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.pf-mini-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ───────── 订单悬浮入口（沿用首页「必打卡」悬浮圆的形式，交易用商业橙） ───────── */
+amap-order-bubble { position: absolute; z-index: 5; width: 60px; touch-action: none; }
+amap-order-bubble.is-snapping { transition: left 260ms cubic-bezier(0.34, 1.3, 0.64, 1), top 260ms ease; }
+.pf-orb { user-select: none; -webkit-user-drag: none; position: relative; display: flex; flex-direction: column; align-items: center; width: 60px; touch-action: none; }
+.pf-orb__ring {
+  display: block; width: 60px; height: 60px; padding: 4px; border-radius: 50%;
+  background: var(--gradient-commerce);
+  box-shadow: var(--shadow-card), 0 6px 16px rgba(255, 91, 46, 0.28);
+  transition: transform 160ms ease;
+}
+.pf-orb:active .pf-orb__ring { transform: scale(0.94); }
+.pf-orb__ring img, .pf-orb__ring span {
+  display: block; width: 100%; height: 100%; border-radius: 50%;
+  border: 2px solid var(--color-icon-inverse); object-fit: cover; box-sizing: border-box;
+  background: var(--color-surface-sunken);
+}
+.pf-orb__tag {
+  margin-top: -8px; padding: 1px 6px; border-radius: var(--radius-pill);
+  background: var(--gradient-commerce); color: var(--color-text-inverse);
+  box-shadow: 0 0 0 1.5px var(--color-icon-inverse);
+  font-size: 10px; font-weight: var(--font-weight-medium); line-height: 14px; white-space: nowrap;
+}
+amap-order-bubble[data-state="enter"] .pf-orb__ring { animation: pf-orb-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+amap-order-bubble[data-state="enter"] .pf-orb__tag { animation: pf-pop-tag 300ms 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+amap-order-bubble[data-state="leave"] { animation: pf-orb-out 260ms ease-in forwards; }
+@keyframes pf-orb-in { 0% { transform: scale(0.5); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: none; } }
+@keyframes pf-pop-tag { from { transform: scale(0.3); opacity: 0; } }
+@keyframes pf-orb-out { to { transform: scale(0.3); opacity: 0; } }
+/* 待使用时每 6 秒轻呼吸一次，提示入口还在 */
+amap-order-bubble[data-state="idle"] .pf-orb__ring { animation: pf-breathe 6s 1.2s ease-in-out infinite; }
+@keyframes pf-breathe { 0%, 88%, 100% { transform: none; } 94% { transform: scale(1.06); } }
+
+.pf-pop {
+  position: absolute; top: -6px; width: 236px;
+  display: flex; flex-direction: column; gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-component);
+  background: var(--color-surface-elevated);
+  box-shadow: 0 8px 28px var(--color-shadow-color-strong), 0 0 0 0.6px var(--color-border-default);
+  opacity: 0; transform: scale(0.85); pointer-events: none;
+  transition: opacity 160ms ease, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+amap-order-bubble[data-side="right"] .pf-pop { right: 70px; transform-origin: 100% 30px; }
+amap-order-bubble[data-side="left"] .pf-pop { left: 70px; transform-origin: 0 30px; }
+amap-order-bubble[data-pop] .pf-pop { opacity: 1; transform: none; pointer-events: auto; }
+.pf-pop h3 { font-size: var(--font-size-subheading); font-weight: var(--font-weight-medium); line-height: var(--line-height-subheading); }
+.pf-pop p { font-size: 12px; line-height: 17px; color: var(--color-text-secondary); }
+.pf-pop__code { font-variant-numeric: tabular-nums; color: var(--color-text-primary) !important; }
+.pf-pop__row { display: flex; gap: var(--space-md); margin-top: 2px; }
+.pf-pop__btn {
+  flex: 1 1 0; height: 32px; border-radius: var(--radius-media);
+  font-size: 13px; font-weight: var(--font-weight-medium);
+}
+.pf-pop__btn--primary { background: var(--gradient-commerce); color: var(--color-text-inverse); }
+.pf-pop__btn--ghost { box-shadow: inset 0 0 0 1px var(--color-border-default); color: var(--color-text-secondary); }
+
+@media (prefers-reduced-motion: reduce) {
+  amap-pay-loading *, amap-pay-success *, amap-order-bubble, amap-order-bubble * {
+    animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important;
+  }
+}

@@ -303,13 +303,37 @@
       this.innerHTML = `
         <div class="os-footer">
           <div class="os-footer__price">
-            <div class="os-footer__row"><span class="os-footer__now"><small>¥</small>${esc(this.attr('price'))}</span>${has(this.attr('original')) ? `<s class="os-footer__was">¥${esc(this.attr('original'))}</s>` : ''}</div>
+            <div class="os-footer__row"><span class="os-footer__now"><small>¥</small><span class="os-footer__num">${esc(this.attr('price'))}</span></span>${has(this.attr('original')) ? `<s class="os-footer__was">¥${esc(this.attr('original'))}</s>` : ''}</div>
             ${has(this.attr('note')) ? `<span class="os-footer__note">${esc(this.attr('note'))}</span>` : ''}
           </div>
           <button type="button" class="os-footer__action">${esc(this.attr('action-label', '去下单'))}</button>
         </div>`;
       this.querySelector('.os-footer__action').addEventListener('click', () =>
         fire(this, 'order-submit', { price: this.attr('price') }));
+      this.rollPrice();
+    }
+    /** 换套餐 / 改数量 / 加购时，现价从旧值滚到新值（280ms）；同一次改价会连续改好几个属性，滚动跨重渲染继续 */
+    rollPrice() {
+      const to = Number(this.attr('price'));
+      const el = this.querySelector('.os-footer__num');
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!el || Number.isNaN(to) || reduce) { this._shown = to; return; }
+      if (this._shown != null && this._shown !== to) {
+        this._roll = { from: this._roll ? (this._roll.cur ?? this._roll.from) : this._shown, to, t0: performance.now(), dec: (String(this.attr('price')).split('.')[1] || '').length };
+        el.parentElement.animate?.([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
+      }
+      this._shown = to;
+      const r = this._roll;
+      if (!r) return;
+      const dur = 280;
+      const step = (now) => {
+        if (this._roll !== r || !el.isConnected) return;
+        const k = Math.min(1, (now - r.t0) / dur);
+        r.cur = r.from + (r.to - r.from) * (1 - Math.pow(1 - k, 3));
+        el.textContent = k < 1 ? r.cur.toFixed(r.dec) : this.attr('price');
+        if (k < 1) requestAnimationFrame(step); else this._roll = null;
+      };
+      step(performance.now());
     }
   }
 
