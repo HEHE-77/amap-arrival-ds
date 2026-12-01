@@ -163,3 +163,14 @@ button { font: inherit; }
   .stage { position: static; order: -1; }
   .scenes { grid-template-columns: 1fr; }
 }
+
+/* ───────── 手机内微交互：按钮按下 0.97、卡片按下 0.985（不影响卡片里的按钮） ───────── */
+.screen button { transition: transform 120ms ease; }
+.screen button:not(:disabled):active { transform: scale(0.97); }
+.screen :is(amap-place-card, amap-restaurant-card) { display: block; transition: transform 160ms ease; }
+.screen :is(amap-place-card, amap-restaurant-card):active:not(:has(button:active)) { transform: scale(0.985); }
+.screen .os-footer__action[aria-busy="true"] { opacity: 0.6; }
+.os-footer__now { display: inline-block; transform-origin: left center; }
+@media (prefers-reduced-motion: reduce) {
+  .screen button, .screen :is(amap-place-card, amap-restaurant-card) { transition: none; }
+}
