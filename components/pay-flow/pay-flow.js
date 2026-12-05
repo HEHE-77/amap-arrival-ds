@@ -1,13 +1,17 @@
 /* 付款流程 · Figma「下单链路 · 支付状态（胡大饭馆）」5a–5d，作品集 P16b
  *
  * 流程：下单浮层「去下单」→ <amap-pay-loading> 正在创建订单（约 1s）→ 支付中 请稍候（2s，加载圈转 2 圈）
- *      → <amap-pay-success> 购买成功浮层（自底部上滑 400ms）→ 点 × 或「查看导航」→ 浮层缩成 <amap-order-bubble> 停在右侧
+ *      → <amap-pay-success> 购买成功浮层（自底部上滑 400ms）→ 点 × → 浮层缩成 <amap-order-bubble> 停在右侧
+ *      「查看导航」→ <amap-walk-nav> 步行引导（退出后同样落到悬浮入口）；「查看订单」→ <amap-order-detail> 订单详情（返回回到原处）
  *
  * <amap-pay-loading>     run(steps) / done()
- * <amap-pay-success>     .data = PayFlow.fromSheet(...)；show() / collapseTo({ x, y, size })
+ * <amap-pay-success>     .data = PayFlow.fromSheet(...)；mode = 'success' | 'voucher'（从悬浮入口再打开时只看券码）
+ *                        show() / collapseTo({ x, y, size })
  *                        事件 pay-close · pay-navigate · pay-view-order · pay-reserve · pay-copy
  * <amap-order-bubble>    .data = 同上；enter() / leave()；可拖动，松手吸附左右边缘；点开小卡片
- *                        事件 bubble-open · bubble-navigate · bubble-used
+ *                        事件 bubble-open · bubble-voucher · bubble-view-order
+ * <amap-order-detail>    .data = 同上；open() / close()；事件 detail-back · detail-navigate · pay-copy
+ * <amap-walk-nav>        .data = 同上；open() / close()；事件 walk-exit
  * PayFlow.fromSheet(sheet, card, base)：从用户点开的那张卡和浮层里选中的那条优惠，生成成功页数据
  */
 (() => {
@@ -19,6 +23,8 @@
   const yuan = (n) => (Number.isInteger(r1(n)) ? String(r1(n)) : r1(n).toFixed(r1(n) * 10 % 1 ? 2 : 1));
 
   const ICON = {
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    turn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 10l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     close: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="currentColor"/><path class="pf-check__mark" d="M7 12.4l3.4 3.4L17.2 9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
@@ -66,6 +72,8 @@
       code: digits.replace(/(\d{4})(?=\d)/g, '$1 '),
       pickup: `A${String(100 + Math.floor(Math.random() * 400))}`,
       image: img,
+      orderNo: `${new Date().getFullYear()}${String(Date.now()).slice(-10)}${Math.floor(Math.random() * 90 + 10)}`,
+      paidAt: Date.now(),
     };
   }
 
@@ -100,8 +108,9 @@
       this._built = true;
       const d = this._d || {};
       const quick = d.kind === 'quick', scenic = d.kind === 'scenic';
-      const title = d.free ? '领取成功' : '购买成功';
-      const sub = d.saved > 0 ? `平台为你节省 <b class="pf-save">¥0</b>` : (d.free ? '已放入卡包，到店出示券码即可' : '订单已支付');
+      const voucher = this.getAttribute('mode') === 'voucher';   // 从悬浮入口「查看券码」再打开：只出示券码
+      const title = voucher ? (quick ? '出示取餐码' : '出示券码') : d.free ? '领取成功' : '购买成功';
+      const sub = voucher ? esc(d.shop) : d.saved > 0 ? `平台为你节省 <b class="pf-save">¥0</b>` : (d.free ? '已放入卡包，到店出示券码即可' : '订单已支付');
       const use = quick ? ['1 份待取餐', '到店出示取餐码'] : scenic ? [`${d.qty} 张待使用`, '入园时出示二维码'] : [`${d.qty} 份待使用`, '提醒商家用高德团购核销'];
       const id = `pf-t-${Math.random().toString(36).slice(2, 7)}`;
       this.innerHTML = `
@@ -109,10 +118,10 @@
         <section class="pf-sheet" role="dialog" aria-modal="true" aria-labelledby="${id}" tabindex="-1">
           <button type="button" class="pf-close" aria-label="关闭">${ICON.close}</button>
           <header class="pf-head">
-            <h2 id="${id}"><span class="pf-check">${ICON.check}</span>${title}</h2>
+            <h2 id="${id}">${voucher ? '' : `<span class="pf-check">${ICON.check}</span>`}${title}</h2>
             <p>${sub}</p>
           </header>
-          ${d.kind === 'restaurant' ? `
+          ${d.kind === 'restaurant' && !voucher ? `
           <div class="pf-card pf-seat">
             <div class="pf-seat__text"><h3>提前订座</h3><p>提前预订不等位</p></div>
             <button type="button" class="pf-btn" data-act="reserve">立即预订</button>
@@ -125,7 +134,7 @@
           </div>
           <footer class="pf-bar">
             <button type="button" class="pf-btn pf-btn--ghost" data-act="order">查看订单</button>
-            <button type="button" class="pf-btn pf-btn--primary" data-act="nav">查看导航</button>
+            ${voucher ? '' : '<button type="button" class="pf-btn pf-btn--primary" data-act="nav">查看导航</button>'}
           </footer>
           <div class="pf-mini-toast" aria-live="polite"></div>
         </section>`;
@@ -138,8 +147,8 @@
 
     act(a) {
       const d = this._d || {};
-      if (a === 'nav') { fire(this, 'pay-navigate', { shop: d.shop, dist: d.dist }); fire(this, 'pay-close', { via: 'navigate' }); }
-      if (a === 'order') { fire(this, 'pay-view-order', { shop: d.shop, item: d.item }); this.toast('订单详情 · Demo 未接入'); }
+      if (a === 'nav') fire(this, 'pay-navigate', { shop: d.shop, dist: d.dist });
+      if (a === 'order') fire(this, 'pay-view-order', { shop: d.shop, item: d.item });
       if (a === 'reserve') { fire(this, 'pay-reserve', { shop: d.shop }); this.toast('订座 · Demo 未接入'); }
       if (a === 'copy') {
         const text = (d.kind === 'quick' ? d.pickup : d.code).replace(/\s/g, '');
@@ -218,13 +227,13 @@
           <p class="pf-pop__code">${esc(code)}</p>
           ${d.dist ? `<p>${esc(d.dist)}</p>` : ''}
           <div class="pf-pop__row">
-            <button type="button" class="pf-pop__btn pf-pop__btn--ghost" data-act="used">已使用</button>
-            <button type="button" class="pf-pop__btn pf-pop__btn--primary" data-act="nav">查看导航</button>
+            <button type="button" class="pf-pop__btn pf-pop__btn--ghost" data-act="order">查看订单</button>
+            <button type="button" class="pf-pop__btn pf-pop__btn--primary" data-act="voucher">${d.kind === 'quick' ? '查看取餐码' : '查看券码'}</button>
           </div>
         </div>`;
       this.bindDrag();
-      this.querySelector('[data-act="nav"]').addEventListener('click', () => { fire(this, 'bubble-navigate', { shop: d.shop }); this.pop(false); });
-      this.querySelector('[data-act="used"]').addEventListener('click', () => { fire(this, 'bubble-used', { shop: d.shop }); this.leave(); });
+      this.querySelector('[data-act="voucher"]').addEventListener('click', () => { this.pop(false); fire(this, 'bubble-voucher', { shop: d.shop }); });
+      this.querySelector('[data-act="order"]').addEventListener('click', () => { this.pop(false); fire(this, 'bubble-view-order', { shop: d.shop }); });
       this._outside = (e) => { if (this.hasAttribute('data-pop') && !this.contains(e.target)) this.pop(false); };
       document.addEventListener('pointerdown', this._outside);
     }
@@ -282,7 +291,108 @@
     }
   }
 
-  const defs = { 'amap-pay-loading': AmapPayLoading, 'amap-pay-success': AmapPaySuccess, 'amap-order-bubble': AmapOrderBubble };
+  /* ───────── 订单详情（Demo：自右侧推入，返回回到原处） ───────── */
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmtTime = (t) => { const x = new Date(t); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}`; };
+  const fmtDate = (t) => { const x = new Date(t); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+  const metres = (dist) => { const m = String(dist || '').match(/(\d+(?:\.\d+)?)\s*(公里|km|米|m)?/i); if (!m) return 80; const v = Number(m[1]) * (/公里|km/i.test(m[2] || '') ? 1000 : 1); return /</.test(dist) ? Math.round(v * 0.8) : Math.round(v); };
+
+  class AmapOrderDetail extends HTMLElement {
+    set data(d) { this._d = d; }
+    connectedCallback() { if (!this._built) this.build(); }
+    build() {
+      this._built = true;
+      const d = this._d || {};
+      const quick = d.kind === 'quick';
+      const paid = d.paidAt || Date.now();
+      const id = `pf-od-${Math.random().toString(36).slice(2, 7)}`;
+      const row = (k, v) => `<div class="pf-od__row"><dt>${k}</dt><dd>${v}</dd></div>`;
+      this.innerHTML = `
+        <section class="pf-page" role="dialog" aria-modal="true" aria-labelledby="${id}" tabindex="-1">
+          <header class="pf-page__bar">
+            <button type="button" class="pf-page__back" aria-label="返回">${ICON.back}</button>
+            <h2 id="${id}">订单详情</h2>
+          </header>
+          <div class="pf-page__body">
+            <div class="pf-od__status">
+              <b>${quick ? '待取餐' : '待使用'}</b>
+              <p>${quick ? '到店出示取餐码即可取餐' : `有效期至 ${fmtDate(paid + 90 * 864e5)} · 随时退 · 过期自动退`}</p>
+            </div>
+            <div class="pf-card pf-od__voucher">
+              ${d.image ? `<img src="${esc(d.image)}" alt="">` : '<span class="pf-od__ph"></span>'}
+              <div><h3>${esc(d.item)}</h3><p>×${d.qty || 1}</p></div>
+            </div>
+            <div class="pf-card pf-voucher">
+              ${quick ? `<div class="pf-pickup" aria-label="取餐码 ${esc(d.pickup)}">${esc(d.pickup)}</div>` : `<div class="pf-qr">${qrSvg(d.code)}</div>`}
+              <p class="pf-code">${quick ? `取餐码：${esc(d.pickup)}` : `券码：${esc(d.code)}`}<button type="button" class="pf-copy" data-act="copy">复制</button></p>
+            </div>
+            <div class="pf-card pf-od__shop">
+              <div><h3>${esc(d.shop)}</h3>${d.dist ? `<p>${esc(d.dist)}</p>` : ''}</div>
+              <button type="button" class="pf-btn pf-btn--ghost" data-act="nav">导航</button>
+            </div>
+            <dl class="pf-card pf-od__info">
+              ${row('订单编号', esc(d.orderNo || '—'))}
+              ${row('下单时间', fmtTime(paid))}
+              ${row('数量', `${d.qty || 1}`)}
+              ${d.saved > 0 ? row('优惠', `<span class="pf-od__save">-¥${yuan(d.saved)}</span>`) : ''}
+              ${row('实付', `<b>¥${yuan(d.price || 0)}</b>`)}
+            </dl>
+          </div>
+          <div class="pf-mini-toast" aria-live="polite"></div>
+        </section>`;
+      this.querySelector('.pf-page__back').addEventListener('click', () => fire(this, 'detail-back', {}));
+      this.addEventListener('keydown', (e) => { if (e.key === 'Escape') fire(this, 'detail-back', { via: 'escape' }); });
+      this.querySelector('[data-act="nav"]').addEventListener('click', () => fire(this, 'detail-navigate', { shop: d.shop, dist: d.dist }));
+      this.querySelector('[data-act="copy"]').addEventListener('click', () => {
+        const text = (quick ? d.pickup : d.code).replace(/\s/g, '');
+        navigator.clipboard?.writeText(text).catch(() => {});
+        fire(this, 'pay-copy', { code: text });
+        const t = this.querySelector('.pf-mini-toast');
+        t.textContent = quick ? '取餐码已复制' : '券码已复制';
+        t.classList.add('is-on'); clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('is-on'), 1400);
+      });
+    }
+    open() { requestAnimationFrame(() => { this.dataset.state = 'open'; this.querySelector('.pf-page').focus({ preventScroll: true }); }); }
+    async close() { this.dataset.state = 'out'; await wait(reduce() ? 1 : 300); this.remove(); }
+  }
+
+  /* ───────── 步行引导（Demo：已在店附近，只剩最后一段步行） ───────── */
+  class AmapWalkNav extends HTMLElement {
+    set data(d) { this._d = d; }
+    connectedCallback() { if (!this._built) this.build(); }
+    build() {
+      this._built = true;
+      const d = this._d || {};
+      const m = metres(d.dist);
+      const min = Math.max(1, Math.ceil(m / 80));
+      const id = `pf-wn-${Math.random().toString(36).slice(2, 7)}`;
+      this.innerHTML = `
+        <section class="pf-walk" role="dialog" aria-modal="true" aria-labelledby="${id}" tabindex="-1">
+          <svg class="pf-walk__map" viewBox="0 0 402 874" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="402" height="874" fill="#eef0f3"/>
+            <g fill="#e2e5ea"><rect x="24" y="210" width="130" height="180" rx="6"/><rect x="248" y="200" width="130" height="120" rx="6"/><rect x="248" y="350" width="130" height="200" rx="6"/><rect x="24" y="420" width="130" height="150" rx="6"/><rect x="24" y="600" width="130" height="140" rx="6"/><rect x="248" y="580" width="130" height="160" rx="6"/></g>
+            <g fill="#fff"><rect x="172" y="0" width="58" height="874"/><rect x="0" y="752" width="402" height="40"/><rect x="0" y="330" width="172" height="22"/></g>
+            <path class="pf-walk__route" d="M201 690 V420 H300" fill="none" stroke="var(--ds-color-route-start, #2f7bff)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 14"/>
+            <circle cx="201" cy="690" r="16" fill="rgba(47,123,255,0.18)"/><circle cx="201" cy="690" r="8" fill="#2f7bff" stroke="#fff" stroke-width="3"/>
+            <g transform="translate(300 420)"><path d="M0 0c-9-12-15-19-15-27a15 15 0 0 1 30 0c0 8-6 15-15 27z" fill="var(--ds-color-route-end, #ff4d4f)"/><circle cy="-27" r="5.5" fill="#fff"/></g>
+          </svg>
+          <div class="pf-walk__guide">
+            <span class="pf-walk__turn">${ICON.turn}</span>
+            <div><b id="${id}">直行 ${Math.max(10, Math.round(m * 0.7 / 10) * 10)} 米后右转</b><p>前往 ${esc(d.shop)}</p></div>
+          </div>
+          <div class="pf-walk__bar">
+            <div><b>${m} 米 · ${min} 分钟</b><p>步行 · 已在店附近</p></div>
+            <button type="button" class="pf-btn pf-btn--ghost" data-act="exit">退出</button>
+          </div>
+        </section>`;
+      this.querySelector('[data-act="exit"]').addEventListener('click', () => fire(this, 'walk-exit', {}));
+      this.addEventListener('keydown', (e) => { if (e.key === 'Escape') fire(this, 'walk-exit', { via: 'escape' }); });
+    }
+    open() { requestAnimationFrame(() => { this.dataset.state = 'open'; this.querySelector('.pf-walk').focus({ preventScroll: true }); }); }
+    async close() { this.dataset.state = 'out'; await wait(reduce() ? 1 : 260); this.remove(); }
+  }
+
+  const defs = { 'amap-pay-loading': AmapPayLoading, 'amap-pay-success': AmapPaySuccess, 'amap-order-bubble': AmapOrderBubble, 'amap-order-detail': AmapOrderDetail, 'amap-walk-nav': AmapWalkNav };
   for (const [tag, cls] of Object.entries(defs)) if (!customElements.get(tag)) customElements.define(tag, cls);
   window.PayFlow = { fromSheet, qrSvg };
 })();

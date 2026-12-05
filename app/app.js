@@ -47,7 +47,7 @@
     const page = $('page');
     page.className = `page${s.move === 'taxi' ? ' is-taxi' : ''}`;
     page.innerHTML = R.page(s);
-    $('screen').querySelectorAll('amap-order-sheet, amap-pay-loading, amap-pay-success, amap-order-bubble').forEach((x) => x.remove());   // 换场景时收起浮层和订单入口
+    $('screen').querySelectorAll('amap-order-sheet, amap-pay-loading, amap-pay-success, amap-order-bubble, amap-order-detail, amap-walk-nav').forEach((x) => x.remove());   // 换场景时收起浮层和订单入口
     paying = false;
     $('clock').textContent = I.CLOCK[s.time];
     $('statusbar').className = 'statusbar is-regular';   // 三个场景 Figma 顶部都有 4 的内边距
@@ -122,7 +122,9 @@
     if (card) openOrder(e, { deal: e.detail.index });   // 一键下单的店：已选商品换成这条团购
   });
   // 付款流程（Figma「下单链路 · 支付状态」/ 作品集 P16b）：
-  // 去下单 → 正在创建订单 ≈1s → 支付中 2s（加载圈 2 圈）→ 购买成功浮层上滑 → × / 查看导航 → 缩成右侧悬浮入口
+  // 去下单 → 正在创建订单 ≈1s → 支付中 2s（加载圈 2 圈）→ 购买成功浮层上滑 → × → 缩成右侧悬浮入口
+  // 查看导航 → 步行引导，退出后落到同一个悬浮入口；查看订单 → 订单详情，返回回到原处
+  // 悬浮入口小卡片：查看券码 → 券码浮层（× 缩回入口）；查看订单 → 订单详情
   $('screen').addEventListener('order-submit', async (e) => {
     const sheet = e.target.closest('amap-order-sheet');
     if (!sheet || paying) return;
@@ -148,21 +150,83 @@
     loading.done();
     paying = false;
 
+    wireSuccess(success, data);
+  });
+
+  // 成功 / 券码浮层：× 缩成悬浮入口；查看导航 → 步行引导；查看订单 → 订单详情
+  function wireSuccess(success, data, bubble = null) {
+    const screen = $('screen');
     success.addEventListener('pay-close', async () => {
       if (success.dataset.state === 'collapsing') return;
-      const bubble = document.createElement('amap-order-bubble');
-      bubble.data = data;
-      bubble.style.visibility = 'hidden';
-      screen.appendChild(bubble);
-      await success.collapseTo(bubble.anchor());
+      const b = bubble || makeBubble(data);
+      b.style.visibility = 'hidden';
+      await success.collapseTo(b.anchor());
       success.remove();
-      bubble.style.visibility = '';
-      bubble.enter();
+      b.style.visibility = '';
+      b.enter();
     }, { once: true });
+    success.addEventListener('pay-navigate', () => {
+      openWalk(data, () => {   // 退出导航：订单仍待使用，落到和 × 一样的悬浮入口
+        const b = bubble || makeBubble(data);
+        b.style.visibility = '';
+        b.enter();
+      });
+      setTimeout(() => success.remove(), 280);   // 导航页盖住后再撤掉浮层
+    });
+    success.addEventListener('pay-view-order', () => openDetail(data));
+    if (!screen.contains(success)) screen.appendChild(success);
+  }
+  function makeBubble(data) {
+    const screen = $('screen');
+    screen.querySelectorAll('amap-order-bubble').forEach((b) => b.remove());
+    const bubble = document.createElement('amap-order-bubble');
+    bubble.data = data;
+    bubble.style.visibility = 'hidden';
+    screen.appendChild(bubble);
+    return bubble;
+  }
+  // 全屏 Demo 页盖住了页面里的状态栏，复制一份放进去
+  function withStatusbar(el) {
+    const sb = $('statusbar').cloneNode(true);
+    sb.removeAttribute('id');
+    sb.querySelector('#clock')?.removeAttribute('id');
+    el.firstElementChild?.prepend(sb);
+  }
+  function openDetail(data) {
+    const detail = document.createElement('amap-order-detail');
+    detail.data = data;
+    $('screen').appendChild(detail);
+    withStatusbar(detail);
+    detail.open();
+    detail.addEventListener('detail-back', () => detail.close(), { once: true });
+    detail.addEventListener('detail-navigate', () => openWalk(data));
+  }
+  function openWalk(data, onExit) {
+    const walk = document.createElement('amap-walk-nav');
+    walk.data = data;
+    $('screen').appendChild(walk);
+    withStatusbar(walk);
+    walk.open();
+    walk.addEventListener('walk-exit', () => { walk.close(); onExit?.(); }, { once: true });
+  }
+  // 悬浮入口小卡片
+  $('screen').addEventListener('bubble-voucher', (e) => {
+    const bubble = e.target.closest('amap-order-bubble');
+    if (!bubble) return;
+    const success = document.createElement('amap-pay-success');
+    success.setAttribute('mode', 'voucher');
+    success.data = bubble._d;
+    bubble.style.visibility = 'hidden';
+    wireSuccess(success, bubble._d, bubble);
+    success.show();
+  });
+  $('screen').addEventListener('bubble-view-order', (e) => {
+    const bubble = e.target.closest('amap-order-bubble');
+    if (bubble) openDetail(bubble._d);
   });
 
   ['option-select', 'quantity-change', 'addon-change', 'order-submit', 'sheet-close',
-    'pay-navigate', 'pay-view-order', 'pay-reserve', 'pay-copy', 'bubble-open', 'bubble-navigate', 'bubble-used'].forEach((type) => $('screen').addEventListener(type, (e) => {
+    'pay-navigate', 'pay-view-order', 'pay-reserve', 'pay-copy', 'bubble-open', 'bubble-voucher', 'bubble-view-order', 'detail-back', 'detail-navigate', 'walk-exit'].forEach((type) => $('screen').addEventListener(type, (e) => {
     if (e.target.closest('#page')) return;
     const d = e.detail ? JSON.stringify(e.detail, (k, v) => (k === 'item' ? undefined : v)) : '';
     $('log').innerHTML = `最近交互：<b>${esc(type)}</b> ${esc(d)}`;
